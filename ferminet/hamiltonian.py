@@ -452,12 +452,63 @@ def local_energy(
           data.atoms,
           ndim,
       )
-      potential = (potential_energy(r_ae, r_ee, data.atoms, effective_charges) +
-                   pp_local(r_ae) +
-                   pp_nonlocal(key, f, params, data, ae, r_ae))
+
+      r_e = jnp.reshape(data.positions, [-1, ndim])
+      distances = jnp.linalg.norm(r_e, axis=-1)
+      # Tunable parameters to match your sketch:
+      #R_c = 4.0      # The boundary radius (dashed line position)
+      #sigma = 0.15    # Lower = sharper wall, Higher = softer curve
+      #V_0 = 30.0     # Maximum penalty height
+      # Fermi-Dirac style smooth step function for each electron
+      c = 1.5 #wall constant
+      theta = 0.5 #moire twist angle
+      phi = 0.0 #moire phase angle
+      V = 0.5 #moire potential anplitude strength
+      if data.atoms.shape[0] > 1:
+          alpha = jnp.linalg.norm(data.atoms[0] - data.atoms[1])
+      else:
+          alpha = 2.0
+
+      a_moire = alpha / theta
+      g = (4.0 * jnp.pi) / (jnp.sqrt(3.0) * a_moire)
+
+      #v_wall = jnp.sum(V_0 / (1.0 + jnp.exp(-(distances - R_c) / sigma)))
+      v_wall = jnp.sum(c * jnp.power(distances / a_moire, 3))
+
+      v_coulomb = (potential_energy(r_ae, r_ee, data.atoms, effective_charges) +
+                  pp_local(r_ae) + 
+                  pp_nonlocal(key, f, params, data, ae, r_ae))
+
+      #Gi
+      G1 = jnp.array([0.0, g])
+      G2 = jnp.array([-jnp.sqrt(3.0)/2.0 * g, -0.5 * g])
+      G3 = jnp.array([jnp.sqrt(3.0)/2.0 * g, -0.5 * g])
+
+      r_xy = r_e[:, :2]
+      v_r = V * jnp.sum(jnp.cos(jnp.dot(r_xy, G1) + phi) +
+                        jnp.cos(jnp.dot(r_xy, G2) + phi) +
+                        jnp.cos(jnp.dot(r_xy, G3) + phi))
+      
+      potential = (v_coulomb + 
+                   #v_r +
+                   v_wall)
       kinetic = ke(params, data)
       total_energy = potential + kinetic
       energy_mat = None  # Not necessary for ground state
     return total_energy, energy_mat
 
   return _e_l
+
+def soft_wall_potential(r_e, R_c=5.0, alpha=4, A=10.0):
+  """
+  r_e: Electron positions shape (nelectrons, 3)
+  R_c: Radius of the isolating soft wall
+  """
+  # Distance of each electron from the origin (or center of mass)
+  distances = jnp.linalg.norm(r_e, axis=-1)
+
+  # Soft wall potential (e.g., polynomial wall)
+  v_wall = A * jnp.power(distances / R_c, alpha)
+
+  # Sum over all electrons
+  return jnp.sum(v_wall)
