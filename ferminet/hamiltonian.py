@@ -328,6 +328,7 @@ def local_energy(
     state_specific: bool = False,
     pp_type: str = 'ccecp',
     pp_symbols: Sequence[str] | None = None,
+    lattice: bool = False,
 ) -> LocalEnergy:
   """Creates the function to evaluate the local energy.
 
@@ -463,34 +464,41 @@ def local_energy(
       c = 1.5 #wall constant
       theta = 0.5 #moire twist angle
       phi = 0.0 #moire phase angle
-      V = 0.5 #moire potential anplitude strength
+      V = 2.0 #moire potential anplitude strength
       if data.atoms.shape[0] > 1:
           alpha = jnp.linalg.norm(data.atoms[0] - data.atoms[1])
       else:
           alpha = 2.0
 
       a_moire = alpha / theta
-      g = (4.0 * jnp.pi) / (jnp.sqrt(3.0) * a_moire)
 
-      #v_wall = jnp.sum(V_0 / (1.0 + jnp.exp(-(distances - R_c) / sigma)))
-      v_wall = jnp.sum(c * jnp.power(distances / a_moire, 3))
 
+      if not lattice:
+        sigma_pocket = a_moire * 0.4
+        a_wall_boundary = a_moire * 0.85
+
+        v_wall = c * jnp.power(distances / a_wall_boundary, 3)
+        v_r = V * jnp.exp(-jnp.square(distances) / (2.0 * sigma_pocket**2))
+      else: #lattice
+        g = (4.0 * jnp.pi) / (jnp.sqrt(3.0) * a_moire)
+        #G_i
+        G1 = jnp.array([0.0, g])
+        G2 = jnp.array([-jnp.sqrt(3.0)/2.0 * g, -0.5 * g])
+        G3 = jnp.array([jnp.sqrt(3.0)/2.0 * g, -0.5 * g])
+
+        r_xy = r_e[:, :2]
+        #v_wall = jnp.sum(V_0 / (1.0 + jnp.exp(-(distances - R_c) / sigma)))
+        v_wall = jnp.sum(c * jnp.power(distances / a_moire, 3))
+        v_r = V * jnp.sum(jnp.cos(jnp.dot(r_xy, G1) + phi) +
+                        jnp.cos(jnp.dot(r_xy, G2) + phi) +
+                        jnp.cos(jnp.dot(r_xy, G3) + phi))
+      
       v_coulomb = (potential_energy(r_ae, r_ee, data.atoms, effective_charges) +
                   pp_local(r_ae) + 
                   pp_nonlocal(key, f, params, data, ae, r_ae))
 
-      #Gi
-      G1 = jnp.array([0.0, g])
-      G2 = jnp.array([-jnp.sqrt(3.0)/2.0 * g, -0.5 * g])
-      G3 = jnp.array([jnp.sqrt(3.0)/2.0 * g, -0.5 * g])
-
-      r_xy = r_e[:, :2]
-      v_r = V * jnp.sum(jnp.cos(jnp.dot(r_xy, G1) + phi) +
-                        jnp.cos(jnp.dot(r_xy, G2) + phi) +
-                        jnp.cos(jnp.dot(r_xy, G3) + phi))
-      
-      potential = (v_coulomb + 
-                   #v_r +
+      potential = (#v_coulomb + 
+                   v_r +
                    v_wall)
       kinetic = ke(params, data)
       total_energy = potential + kinetic
