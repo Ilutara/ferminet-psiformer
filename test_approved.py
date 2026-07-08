@@ -2,8 +2,6 @@ import numpy as np
 import matplotlib.pyplot as plt
 import jax
 import jax.numpy as jnp
-
-# Direct imports from your repository structure
 from ferminet.hamiltonian import local_energy
 from ferminet.networks import FermiNetData
 
@@ -28,21 +26,19 @@ a_moire = alpha / theta
 atom_coords_3d = np.array([[coord[0], coord[1], 0.0] for coord in atom_coords])
 
 # =====================================================================
-# FETCH LIVE BACKGROUND BACKGROUND FROM YOUR LOCAL_ENERGY
+# FETCH LIVE BACKGROUND BACKGROUND FROM LOCAL_ENERGY
 # =====================================================================
 def dummy_wavefunction(params, pos, spins, atoms, charges):
     return jnp.array(1.0), jnp.array(0.0)
 
-energy_fn = local_energy(
-    f=dummy_wavefunction, charges=jnp.array(charges), nspins=[1, 1], lattice=LATTICE_MODE
-)
+energy_fn = local_energy(f=dummy_wavefunction, charges=jnp.array(charges), nspins=[1, 1], lattice=LATTICE_MODE) #LOCAL ENERGY CALLED
 
 def evaluate_local_energy_background(pos_2d):
     pos_3d = jnp.array([pos_2d[0], pos_2d[1], 0.0])
     mock_data = FermiNetData(
         positions=pos_3d, spins=jnp.array([0, 1]), atoms=jnp.array(atom_coords_3d), charges=jnp.array(charges)
     )
-    # Returns exactly (v_r + v_wall) from your file
+    # Returns exactly (v_r + v_wall) from file
     bg_val, _ = energy_fn(None, None, mock_data)
     return bg_val
 
@@ -66,27 +62,32 @@ v_coulomb_1d = np.zeros_like(x_line)
 for coord, charge in zip(atom_coords, charges):
     v_coulomb_1d += -charge / np.sqrt((x_line - coord[0])**2 + (0.0 - coord[1])**2 + 0.05)
 
-# Total potential combines your code's live output with the Coulomb overlay
+# Total potential combines code's live output with the Coulomb overlay
 v_total_2d = v_background_2d + v_coulomb_2d
 v_total_1d = v_background_1d + v_coulomb_1d
 
 # Separate isolated moiré for 1D visualization to match image_b00708.jpg
 g = (4.0 * np.pi) / (np.sqrt(3.0) * a_moire)
-v_r_1d = 2.0 * (np.cos(x_line * 0.0) + np.cos(x_line * (-np.sqrt(3.0)/2.0 * g)) + np.cos(x_line * (np.sqrt(3.0)/2.0 * g)))
-v_wall_1d = v_background_1d - v_r_1d
+v_r_1d = -2.0 * (np.cos(x_line * 0.0) + np.cos(x_line * (-np.sqrt(3.0)/2.0 * g)) + np.cos(x_line * (np.sqrt(3.0)/2.0 * g)))
+#v_wall_1d = v_background_1d - v_r_1d
+c_wall = 12.0  # Adjust to control wall height at the boundary
+v_wall_1d = c_wall * (np.abs(x_line) / a_moire)**4
+#v_total_1d = v_r_1d + v_wall_1d + v_coulomb_1d
+
+v_total_1d = v_r_1d + v_wall_1d + v_background_1d + v_coulomb_1d
 
 # =====================================================================
 # PLOT RECREATION
 # =====================================================================
 fig, axes = plt.subplots(1, 3, figsize=(21, 6), facecolor='black')
 
-# Panel 1: 2D Background Pattern (Direct from your function execution)
+# Panel 1: 2D Background Pattern
 ax1 = axes[0]
 ax1.set_facecolor('black')
 contour1 = ax1.contourf(X, Y, v_background_2d, levels=50, cmap='plasma')
 cbar1 = fig.colorbar(contour1, ax=ax1)
 cbar1.ax.tick_params(colors='white')
-ax1.add_patch(plt.Circle((0, 0), a_moire, color='#FF4500', fill=False, linestyle='--', linewidth=2.5, label=r'Boundary'))
+ax1.add_patch(plt.Circle((0, 0), alpha, color='#FF4500', fill=False, linestyle='--', linewidth=2.5, label=r'Boundary'))
 ax1.scatter(atom_coords[:, 0], atom_coords[:, 1], color='white', edgecolor='black', s=80, zorder=5)
 ax1.set_title("2D Background Moiré Pattern", color='white')
 ax1.tick_params(colors='white')
@@ -98,12 +99,12 @@ v_total_clipped = np.clip(v_total_2d, np.percentile(v_total_2d, 5), np.max(v_tot
 contour2 = ax2.contourf(X, Y, v_total_clipped, levels=50, cmap='inferno')
 cbar2 = fig.colorbar(contour2, ax=ax2)
 cbar2.ax.tick_params(colors='white')
-ax2.add_patch(plt.Circle((0, 0), a_moire, color='#FF4500', fill=False, linestyle='--', linewidth=2.5))
+ax2.add_patch(plt.Circle((0, 0), alpha, color='#FF4500', fill=False, linestyle='--', linewidth=2.5))
 ax2.scatter(atom_coords[:, 0], atom_coords[:, 1], color='white', edgecolor='black', s=80, zorder=5)
 ax2.set_title(r"2D Total Potential ($V_{coulomb} + V_r + V_{wall}$)", color='white')
 ax2.tick_params(colors='white')
 
-# Panel 3: 1D Cross-Section Slices (Matching image_b00708.jpg layout)
+# Panel 3: 1D Cross-Section Slices
 ax3 = axes[2]
 ax3.set_facecolor('black')
 ax3.plot(x_line, v_total_1d, color='white', linewidth=2.5, label='Total Potential')
@@ -112,18 +113,20 @@ ax3.plot(x_line, v_r_1d, color='cyan', linestyle=':', linewidth=1.5, alpha=0.7, 
 
 ax3.axvline(x=-a_moire, color='gray', linestyle=':', alpha=0.5)
 ax3.axvline(x=a_moire, color='gray', linestyle=':', alpha=0.5)
+#ax3.axvline(x=-alpha, color='gray', linestyle=':', alpha=0.5)
+#ax3.axvline(x=alpha, color='gray', linestyle=':', alpha=0.5)
 ax3.text(a_moire + 0.1, 7.5, r'$a_{moire}$', color='white', alpha=0.7)
 ax3.axvline(x=0, color='#FF4500', linestyle=':', alpha=0.3)
 
 ax3.set_title("1D Cross-Section Slice ($y=0$)", color='white')
 ax3.grid(True, color='gray', alpha=0.2, linestyle='--')
 ax3.legend(facecolor='black', edgecolor='white', labelcolor='white', loc='upper right', fontsize=9)
-ax3.set_ylim(-5.0, 16.0)
+ax3.set_ylim(-8.0, 10.0)
 ax3.tick_params(colors='white')
 
 plt.suptitle(fr"{title_label} | $\theta$ = {theta} rad | Live Function Tracking", color='white', fontsize=14)
 plt.tight_layout()
 
-filename = 'moire_direct_local_energy.png'
+filename = 'moire_potential_h2.png'
 plt.savefig(filename, dpi=300, facecolor='black')
 print(f"Plot drawn using live local_energy calls: saved to '{filename}'")
