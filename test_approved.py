@@ -63,18 +63,15 @@ for coord, charge in zip(atom_coords, charges):
     v_coulomb_1d += -charge / np.sqrt((x_line - coord[0])**2 + (0.0 - coord[1])**2 + 0.05)
 
 # Total potential combines code's live output with the Coulomb overlay
-v_total_2d = v_background_2d + v_coulomb_2d
-v_total_1d = v_background_1d + v_coulomb_1d
+v_total_2d = v_background_2d #+ v_coulomb_2d
+v_total_1d = v_background_1d #+ v_coulomb_1d
 
 # Separate isolated moiré for 1D visualization to match image_b00708.jpg
 g = (4.0 * np.pi) / (np.sqrt(3.0) * a_moire)
 v_r_1d = -2.0 * (np.cos(x_line * 0.0) + np.cos(x_line * (-np.sqrt(3.0)/2.0 * g)) + np.cos(x_line * (np.sqrt(3.0)/2.0 * g)))
-#v_wall_1d = v_background_1d - v_r_1d
-c_wall = 12.0  # Adjust to control wall height at the boundary
-v_wall_1d = c_wall * (np.abs(x_line) / a_moire)**4
-#v_total_1d = v_r_1d + v_wall_1d + v_coulomb_1d
+v_wall_1d = 12.0 * (np.abs(x_line) / a_moire)**6
 
-v_total_1d = v_r_1d + v_wall_1d + v_background_1d + v_coulomb_1d
+v_total_1d = v_r_1d + v_wall_1d #+ v_background_1d #+ v_coulomb_1d
 
 # =====================================================================
 # PLOT RECREATION
@@ -101,14 +98,14 @@ cbar2 = fig.colorbar(contour2, ax=ax2)
 cbar2.ax.tick_params(colors='white')
 ax2.add_patch(plt.Circle((0, 0), alpha, color='#FF4500', fill=False, linestyle='--', linewidth=2.5))
 ax2.scatter(atom_coords[:, 0], atom_coords[:, 1], color='white', edgecolor='black', s=80, zorder=5)
-ax2.set_title(r"2D Total Potential ($V_{coulomb} + V_r + V_{wall}$)", color='white')
+ax2.set_title(r"2D Total Potential ($V_r + V_{wall}$)", color='white')
 ax2.tick_params(colors='white')
 
 # Panel 3: 1D Cross-Section Slices
 ax3 = axes[2]
 ax3.set_facecolor('black')
 ax3.plot(x_line, v_total_1d, color='white', linewidth=2.5, label='Total Potential')
-ax3.plot(x_line, v_wall_1d, color='#FF4500', linestyle='--', linewidth=2.5, label=r'$V_{wall} = c(r/a_{moire})^3$')
+ax3.plot(x_line, v_wall_1d, color='#FF4500', linestyle='--', linewidth=2.5, label=r'$V_{wall} = c(r/a_{moire})^6$')
 ax3.plot(x_line, v_r_1d, color='cyan', linestyle=':', linewidth=1.5, alpha=0.7, label=r'Moiré $V_r$')
 
 ax3.axvline(x=-a_moire, color='gray', linestyle=':', alpha=0.5)
