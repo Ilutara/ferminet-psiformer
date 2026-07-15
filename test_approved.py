@@ -8,7 +8,10 @@ from ferminet.networks import FermiNetData
 # =====================================================================
 # CONFIGURATION TEST BENCH
 # =====================================================================
-SYSTEM = 'H2'        
+#SYSTEM = 'H'  
+#SYSTEM = 'He'  
+SYSTEM = 'Li'
+#SYSTEM = 'H2'
 LATTICE_MODE = True  
 theta = 0.5          
 
@@ -20,10 +23,29 @@ if SYSTEM == 'H2':
     atom_coords = np.array([[-0.7, 0.0], [0.7, 0.0]]) 
     charges = np.array([1.0, 1.0])
     alpha = np.linalg.norm(atom_coords[0] - atom_coords[1]) 
+    a_moire = alpha / theta 
     title_label = fr"Isolated Single $H_2$ in Moiré Well ($\alpha$ = {alpha:.1f} Bohr)"
+elif SYSTEM == 'H':
+    atom_coords = np.array([0.0, 0.0])
+    charges = np.array([1.0])
+    alpha = 1.4 
+    title_label = fr"Isolated Single $H$ in Moiré Well ($\alpha$ = {alpha:.1f} Bohr)"
+elif SYSTEM == 'He':
+    atom_coords = np.array([0.0, 0.0])
+    charges = np.array([2.0])
+    alpha = 1.25 
+    title_label = fr"Isolated Single $He$ in Moiré Well ($\alpha$ = {alpha:.1f} Bohr)"
+elif SYSTEM == 'Li':
+    atom_coords = np.array([0.0, 0.0])
+    charges = np.array([3.0])
+    alpha = 3.0 
+    title_label = fr"Isolated Single $Li$ in Moiré Well ($\alpha$ = {alpha:.1f} Bohr)"
 
 a_moire = alpha / theta 
-atom_coords_3d = np.array([[coord[0], coord[1], 0.0] for coord in atom_coords])
+#atom_coords_3d = np.array([[coord[0], coord[1], 0.0] for coord in atom_coords])
+atom_coords_clean = np.atleast_2d(atom_coords)
+atom_coords_3d = np.zeros((atom_coords_clean.shape[0], 3))
+atom_coords_3d[:, :2] = atom_coords_clean
 
 # =====================================================================
 # FETCH LIVE BACKGROUND BACKGROUND FROM LOCAL_ENERGY
@@ -46,7 +68,7 @@ batched_eval = jax.vmap(evaluate_local_energy_background)
 
 print("Pulling 2D and 1D data directly from local_energy...")
 coords_2d_flat = jnp.array(np.stack([X.ravel(), Y.ravel()], axis=-1))
-v_background_2d = np.array(batched_eval(coords_2d_flat)).reshape(X.shape)
+v_background_2d = np.array(batched_eval(coords_2d_flat)).reshape(X.shape) #* -1.0
 
 coords_1d_flat = jnp.array(np.stack([x_line, np.zeros_like(x_line)], axis=-1))
 v_background_1d = np.array(batched_eval(coords_1d_flat))
@@ -54,24 +76,27 @@ v_background_1d = np.array(batched_eval(coords_1d_flat))
 # =====================================================================
 # INJECT COULOMB DIRECTLY ONTO THE RETURNED ARRAYS
 # =====================================================================
+charges_clean = np.atleast_1d(charges)
+atom_coords_clean = np.atleast_2d(atom_coords)
+
 v_coulomb_2d = np.zeros_like(X)
-for coord, charge in zip(atom_coords, charges):
+for coord, charge in zip(atom_coords_clean, charges_clean):
     v_coulomb_2d += -charge / np.sqrt((X - coord[0])**2 + (Y - coord[1])**2 + 0.05)
 
 v_coulomb_1d = np.zeros_like(x_line)
-for coord, charge in zip(atom_coords, charges):
+for coord, charge in zip(atom_coords_clean, charges_clean):
     v_coulomb_1d += -charge / np.sqrt((x_line - coord[0])**2 + (0.0 - coord[1])**2 + 0.05)
 
 # Total potential combines code's live output with the Coulomb overlay
-v_total_2d = v_background_2d #+ v_coulomb_2d
-v_total_1d = v_background_1d #+ v_coulomb_1d
+v_total_2d = v_background_2d 
+v_total_1d = v_background_1d 
 
 # Separate isolated moiré for 1D visualization to match image_b00708.jpg
 g = (4.0 * np.pi) / (np.sqrt(3.0) * a_moire)
 v_r_1d = -2.0 * (np.cos(x_line * 0.0) + np.cos(x_line * (-np.sqrt(3.0)/2.0 * g)) + np.cos(x_line * (np.sqrt(3.0)/2.0 * g)))
 v_wall_1d = 12.0 * (np.abs(x_line) / a_moire)**6
 
-v_total_1d = v_r_1d + v_wall_1d #+ v_background_1d #+ v_coulomb_1d
+v_total_1d = v_r_1d + v_wall_1d
 
 # =====================================================================
 # PLOT RECREATION
@@ -85,7 +110,7 @@ contour1 = ax1.contourf(X, Y, v_background_2d, levels=50, cmap='plasma')
 cbar1 = fig.colorbar(contour1, ax=ax1)
 cbar1.ax.tick_params(colors='white')
 ax1.add_patch(plt.Circle((0, 0), alpha, color='#FF4500', fill=False, linestyle='--', linewidth=2.5, label=r'Boundary'))
-ax1.scatter(atom_coords[:, 0], atom_coords[:, 1], color='white', edgecolor='black', s=80, zorder=5)
+ax1.scatter(atom_coords_clean[:, 0], atom_coords_clean[:, 1], color='white', edgecolor='black', s=80, zorder=5)
 ax1.set_title("2D Background Moiré Pattern", color='white')
 ax1.tick_params(colors='white')
 
@@ -97,7 +122,7 @@ contour2 = ax2.contourf(X, Y, v_total_clipped, levels=50, cmap='inferno')
 cbar2 = fig.colorbar(contour2, ax=ax2)
 cbar2.ax.tick_params(colors='white')
 ax2.add_patch(plt.Circle((0, 0), alpha, color='#FF4500', fill=False, linestyle='--', linewidth=2.5))
-ax2.scatter(atom_coords[:, 0], atom_coords[:, 1], color='white', edgecolor='black', s=80, zorder=5)
+ax2.scatter(atom_coords_clean[:, 0], atom_coords_clean[:, 1], color='white', edgecolor='black', s=80, zorder=5)
 ax2.set_title(r"2D Total Potential ($V_r + V_{wall}$)", color='white')
 ax2.tick_params(colors='white')
 
@@ -124,6 +149,6 @@ ax3.tick_params(colors='white')
 plt.suptitle(fr"{title_label} | $\theta$ = {theta} rad | Live Function Tracking", color='white', fontsize=14)
 plt.tight_layout()
 
-filename = 'moire_potential_h2.png'
+filename = 'moire_potential_li.png'
 plt.savefig(filename, dpi=300, facecolor='black')
 print(f"Plot drawn using live local_energy calls: saved to '{filename}'")
