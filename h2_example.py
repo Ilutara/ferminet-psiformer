@@ -22,6 +22,7 @@ cfg.network.network_type = 'psiformer'
 cfg.batch_size = 1024
 cfg.pretrain.iterations = 2000 #default: 1000
 cfg.optim.iterations = 5000 #default: 1000000
+cfg.optim.optimizer = 'adam'#'kfac'
 
 # Checkpoints
 cfg.log.save_frequency = 2000

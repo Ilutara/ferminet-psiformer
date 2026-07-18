@@ -5,6 +5,35 @@ from ferminet.utils import system
 from ferminet import base_config
 from ferminet import train
 
+import jax
+import jax.numpy as jnp
+import numpy as np
+from jax.sharding import Mesh, NamedSharding, PartitionSpec as P
+
+# --- MONKEY PATCH FOR JAX / FOLX COMPATIBILITY ---
+# Create a mock 'jax.util' module if it doesn't exist
+# and point 'safe_map' to a standard safe mapper.
+if not hasattr(jax, "util"):
+    class MockJaxUtil:
+        @staticmethod
+        def safe_map(f, *args):
+            # Ensure all arguments are of the same length
+            assert len(set(len(arg) for arg in args)) <= 1, "Length mismatch in safe_map"
+            return list(map(f, *args))
+
+    sys.modules["jax.util"] = MockJaxUtil
+# ------------------------------------------------
+
+def _device_put_replicated(x, devices):
+    """Drop-in replacement for the removed jax.device_put_replicated."""
+    mesh = Mesh(np.array(devices), ('x',))
+    sharding = NamedSharding(mesh, P('x'))
+    return jax.tree.map(
+        lambda y: jax.device_put(jnp.stack([y] * len(devices)), sharding), x
+    )
+
+jax.device_put_replicated = _device_put_replicated
+
 # Optional, for also printing training progress to STDOUT.
 # If running a script, you can also just use the --alsologtostderr flag.
 logging.get_absl_handler().python_handler.stream = sys.stdout
