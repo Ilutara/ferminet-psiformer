@@ -8,10 +8,11 @@ from ferminet.networks import FermiNetData
 # =====================================================================
 # CONFIGURATION TEST BENCH
 # =====================================================================
+#SYSTEM = 'H2'
 #SYSTEM = 'H'  
 #SYSTEM = 'He'  
-SYSTEM = 'Li'
-#SYSTEM = 'H2'
+#SYSTEM = 'Li'
+SYSTEM = 'LiH'
 LATTICE_MODE = True  
 theta = 0.5          
 
@@ -40,6 +41,12 @@ elif SYSTEM == 'Li':
     charges = np.array([3.0])
     alpha = 3.0 
     title_label = fr"Isolated Single $Li$ in Moiré Well ($\alpha$ = {alpha:.1f} Bohr)"
+elif SYSTEM == 'LiH':
+    atom_coords = np.array([[-1.5, 0.0], [1.5, 0.0]]) 
+    charges = np.array([3.0, 1.0])
+    alpha = np.linalg.norm(atom_coords[0] - atom_coords[1]) 
+    a_moire = alpha / theta 
+    title_label = fr"Isolated Single $LiH$ in Moiré Well ($\alpha$ = {alpha:.1f} Bohr)"
 
 a_moire = alpha / theta 
 #atom_coords_3d = np.array([[coord[0], coord[1], 0.0] for coord in atom_coords])
@@ -149,6 +156,6 @@ ax3.tick_params(colors='white')
 plt.suptitle(fr"{title_label} | $\theta$ = {theta} rad | Live Function Tracking", color='white', fontsize=14)
 plt.tight_layout()
 
-filename = 'moire_potential_li.png'
+filename = f'moire_potential_{SYSTEM.lower()}.png'
 plt.savefig(filename, dpi=300, facecolor='black')
 print(f"Plot drawn using live local_energy calls: saved to '{filename}'")
