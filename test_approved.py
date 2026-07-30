@@ -12,8 +12,10 @@ from ferminet.networks import FermiNetData
 #SYSTEM = 'H'  
 #SYSTEM = 'He'  
 #SYSTEM = 'Li'
-SYSTEM = 'LiH'
-LATTICE_MODE = True  
+#SYSTEM = 'LiH'
+SYSTEM = 'C'
+#LATTICE_MODE = True  
+LATTICE_MODE = False
 theta = 0.5          
 
 grid_range = np.linspace(-6.0, 6.0, 400)
@@ -36,6 +38,11 @@ elif SYSTEM == 'He':
     charges = np.array([2.0])
     alpha = 1.25 
     title_label = fr"Isolated Single $He$ in Moiré Well ($\alpha$ = {alpha:.1f} Bohr)"
+elif SYSTEM == 'C':
+    atom_coords = np.array([0.0, 0.0])
+    charges = np.array([6.0])
+    alpha = 1.25 
+    title_label = fr"Isolated Single $C$ in Moiré Well ($\alpha$ = {alpha:.1f} Bohr)"
 elif SYSTEM == 'Li':
     atom_coords = np.array([0.0, 0.0])
     charges = np.array([3.0])
